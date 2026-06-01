@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "proximitychat",
+  "version": "${version}",
+  "name": "Proximity Chat",
+  "description": "Limits chat messages to players within a configurable range.",
+  "authors": [
+    "riokundazo"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "icon": "assets/proximitychat/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-datagen": [
+      "com.riokundazo.proximitychat.client.ProximitychatDataGenerator"
+    ],
+    "client": [
+      "com.riokundazo.proximitychat.client.ProximitychatClient"
+    ],
+    "main": [
+      "com.riokundazo.proximitychat.Proximitychat"
+    ]
+  },
+  "mixins": [
+    "proximitychat.mixins.json",
+    {
+      "config": "proximitychat.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_version}"
+  }
+}
