@@ -1,8 +1,9 @@
 package com.riokundazo.proximitychat;
 
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.gamerule.v1.GameRuleFactory;
-import net.fabricmc.fabric.api.gamerule.v1.GameRuleRegistry;
+import net.minecraft.world.rule.GameRuleCategory;
+import net.minecraft.world.rule.GameRuleType;
+import net.minecraft.resource.featuretoggle.FeatureFlags;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.minecraft.network.message.MessageType;
 import net.minecraft.network.message.SignedMessage;
@@ -10,9 +11,13 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.GameRules;
+import net.minecraft.world.rule.GameRule;
+import net.minecraft.world.rule.GameRules;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import net.fabricmc.fabric.api.gamerule.v1.GameRuleBuilder;
+import net.minecraft.util.Identifier;
+import net.minecraft.world.rule.GameRuleCategory;
 
 import java.util.List;
 
@@ -26,48 +31,41 @@ public class Proximitychat implements ModInitializer {
      * チャットが届く半径（ブロック単位）。デフォルト 16。
      * OP権限で /gamerule proximitychatrange <値> により変更可能。
      */
-    public static GameRules.Key<GameRules.IntRule> PROXIMITY_CHAT_RANGE;
+    public static final GameRule<Integer> PROXIMITY_CHAT_RANGE = GameRuleBuilder.forInteger(16)
+            .category(GameRuleCategory.CHAT)
+            .buildAndRegister(Identifier.of("minecraft", "proximitychatrange"));
 
     @Override
     public void onInitialize() {
-        // ゲームルール登録
-        PROXIMITY_CHAT_RANGE = GameRuleRegistry.register(
-                "proximitychatrange",
-                GameRules.Category.CHAT,
-                GameRuleFactory.createIntRule(16, 1) // デフォルト16、最小値1
-        );
-
-        // ALLOW_CHAT_MESSAGE: false を返すとバニラのブロードキャストをキャンセルできる
         ServerMessageEvents.ALLOW_CHAT_MESSAGE.register(
                 (SignedMessage message, ServerPlayerEntity sender, MessageType.Parameters params) -> {
-                    // バニラのブロードキャストをキャンセルして自前で配信
                     handleProximityChat(message, sender);
-                    return false; // false = バニラのブロードキャストを止める
+                    return false;
                 }
         );
 
-        LOGGER.info("[ProximityChat] Initialized. Default range: 16 blocks.");
+        LOGGER.info("[ProximityChat] Initialized.");
     }
 
     /**
      * 送信者の周囲 proximitychatrange ブロック以内のプレイヤーにのみチャットを配信する。
      */
     private static void handleProximityChat(SignedMessage message, ServerPlayerEntity sender) {
-        ServerWorld world = (ServerWorld) sender.getWorld();
+        ServerWorld world = (ServerWorld) sender.getEntityWorld();
 
-        int range = world.getGameRules().getInt(PROXIMITY_CHAT_RANGE);
+        int range = world.getGameRules().getValue(PROXIMITY_CHAT_RANGE);
         double rangeSquared = (double) range * range;
 
         // 表示するテキスト: <PlayerName> message
         String rawMessage = message.getSignedContent();
         Text chatText = Text.literal("<" + sender.getName().getString() + "> " + rawMessage);
 
-        Vec3d senderPos = sender.getPos();
+        Vec3d senderPos = sender.getEntityPos();
 
-        List<ServerPlayerEntity> allPlayers = sender.getServer().getPlayerManager().getPlayerList();
+        List<ServerPlayerEntity> allPlayers = world.getServer().getPlayerManager().getPlayerList();
         int count = 0;
         for (ServerPlayerEntity target : allPlayers) {
-            if (target.getWorld() != world) continue; // 異なるディメンションはスキップ
+            if (target.getEntityWorld() != world) continue; // 異なるディメンションはスキップ
 
             if (target.squaredDistanceTo(senderPos.x, senderPos.y, senderPos.z) <= rangeSquared) {
                 target.sendMessage(chatText, false);
