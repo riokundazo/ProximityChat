@@ -8,4 +8,4 @@
 ## English
 Only players within a certain range will be able to see chat messages.
 
-How to set the range: /gamerule proximitychatrange <number>
+How to set the range: /gamerule proximitychatrange < number >
